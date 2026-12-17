@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.Typeface
@@ -174,7 +175,7 @@ class MainActivity : Activity() {
     private fun showHome() {
         screen = "home"
         body.removeAllViews()
-        header("XENO LINUX GUIDE BOOK", "v2.0 • বাংলা গাইডসহ • XENO Technology")
+        header("XENO LINUX GUIDE BOOK", "v3.0 • বাংলা গাইডসহ • XENO Technology")
         val uniq = ToolDb.tools.map { it.name }.toSet().size
         val stats = cardBox()
         stats.addView(tv("📚 $uniq+ Linux tools • ${ToolDb.tools.size} guides • ${ToolDb.categories.size} categories", 15f, gold, bold = true))
@@ -197,6 +198,8 @@ class MainActivity : Activity() {
                 resultsBox.removeAllViews()
                 if (q.length < 2) return
                 val hits = searchTools(q).take(40)
+                val cfgHits = ConfigDb.configs.filter { (it.title+" "+it.file+" "+it.path+" "+it.bangla).lowercase().contains(q) || q.contains("config") }
+                for (cfg in cfgHits) resultsBox.addView(configCard(cfg))
                 resultsBox.addView(tv("${hits.size} result(s) for \"$q\"", 14f, neon, bold = true))
                 resultsBox.addView(spacer(6))
                 for (t in hits) resultsBox.addView(toolCard(t))
@@ -209,6 +212,7 @@ class MainActivity : Activity() {
         val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         nav.addView(chipBtn("🎓 Lessons") { showLessons() })
         nav.addView(chipBtn("⭐ Favorites") { showSaved("favorites", "⭐ Favorites") })
+        nav.addView(chipBtn("⚙️ Config") { showConfigs() })
         body.addView(nav)
         val nav2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         nav2.addView(ghostBtn("🔖 Bookmarks") { showSaved("bookmarks", "🔖 Bookmarks") })
@@ -414,6 +418,49 @@ class MainActivity : Activity() {
         c.addView(tv(lesson.body, 15f, textC, mono = false))
         body.addView(c)
         body.addView(chipBtn("📋 Copy lesson") { copy(lesson.body) })
+        content.scrollTo(0, 0)
+        animateIn()
+    }
+
+    private fun configCard(c: ConfigTpl): LinearLayout {
+        val box = cardBox()
+        box.addView(tv("⚙️ " + c.title, 16f, neon, bold = true))
+        box.addView(tv(c.bangla, 14f, textC))
+        box.addView(tv(c.path, 12f, muted, mono = true))
+        box.setOnClickListener { showConfig(c) }
+        return box
+    }
+
+    private fun showConfigs() {
+        screen = "configs"
+        body.removeAllViews()
+        header("⚙️ Config Templates", "${ConfigDb.configs.size} ready config • copy করে ব্যবহার করো")
+        body.addView(ghostBtn("← Home") { showHome() })
+        body.addView(tv("প্রতিটি config-এ বাংলায় ব্যাখ্যা আছে। Copy বাটনে পুরো config কপি হবে, Share দিয়ে পাঠাতেও পারবে।", 14f, muted))
+        body.addView(spacer(8))
+        for (c in ConfigDb.configs) body.addView(configCard(c))
+        content.scrollTo(0, 0)
+        animateIn()
+    }
+
+    private fun showConfig(c: ConfigTpl) {
+        screen = "config"
+        body.removeAllViews()
+        header(c.title, c.path)
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(ghostBtn("← Config") { showConfigs() })
+        actions.addView(chipBtn("📋 Copy config") { copy(c.body) })
+        actions.addView(chipBtn("↗ Share") {
+            val i = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, c.title + " (" + c.file + ")")
+                putExtra(Intent.EXTRA_TEXT, c.body)
+            }
+            startActivity(Intent.createChooser(i, "Share config"))
+        })
+        body.addView(actions)
+        section("🇧🇩 বাংলায় ব্যাখ্যা", c.bangla + "\n\nফাইল কোথায় রাখবে: " + c.path)
+        section("⚙️ " + c.file, c.body, copyable = true, mono = true)
         content.scrollTo(0, 0)
         animateIn()
     }
