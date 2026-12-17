@@ -427,7 +427,7 @@ class MainActivity : Activity() {
         box.addView(tv("⚙️ " + c.title, 16f, neon, bold = true))
         box.addView(tv(c.bangla, 14f, textC))
         box.addView(tv(c.path, 12f, muted, mono = true))
-        box.setOnClickListener { showConfig(c) }
+        box.setOnClickListener { runConfigInTerminal(c) }
         return box
     }
 
@@ -449,6 +449,7 @@ class MainActivity : Activity() {
         header(c.title, c.path)
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(ghostBtn("← Config") { showConfigs() })
+        actions.addView(chipBtn("▶ Terminal-এ চালাও") { runConfigInTerminal(c) })
         actions.addView(chipBtn("📋 Copy config") { copy(c.body) })
         actions.addView(chipBtn("↗ Share") {
             val i = Intent(Intent.ACTION_SEND).apply {
@@ -463,5 +464,23 @@ class MainActivity : Activity() {
         section("⚙️ " + c.file, c.body, copyable = true, mono = true)
         content.scrollTo(0, 0)
         animateIn()
+    }
+
+    private fun runConfigInTerminal(c: ConfigTpl) {
+        val safeName = c.file.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val script = "mkdir -p ~/xeno-configs && cat > ~/xeno-configs/" + safeName + " <<'XENO_EOF'\n" +
+            c.body + "\nXENO_EOF\necho 'Config saved: ~/xeno-configs/" + safeName + "'\necho 'Asol jayga: " + c.path + "'\ncat ~/xeno-configs/" + safeName
+        try {
+            val i = Intent("com.xeno.terminal.RUN").apply {
+                setClassName("com.xeno.terminal", "com.xeno.terminal.MainActivity")
+                putExtra("command", script)
+                putExtra("xeno_command", script)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(i)
+        } catch (e: Exception) {
+            Toast.makeText(this, "XENO Terminal install koro age", Toast.LENGTH_LONG).show()
+            showConfig(c)
+        }
     }
 }
