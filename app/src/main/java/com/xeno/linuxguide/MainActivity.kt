@@ -8,6 +8,10 @@ import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.TranslateAnimation
+import android.view.animation.AlphaAnimation
+import android.view.animation.AnimationSet
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -23,8 +27,9 @@ class MainActivity : Activity() {
     private var screen = "home"
 
     private val bg = Color.parseColor("#000000")
-    private val card = Color.parseColor("#0A1628")
-    private val card2 = Color.parseColor("#0D2138")
+    private val card = Color.parseColor("#B30A1E33")   // glass
+    private val card2 = Color.parseColor("#CC0D2A45")  // glass deep
+    private val strokeSoft = Color.parseColor("#4D00E5FF")
     private val neon = Color.parseColor("#00E5FF")
     private val blue = Color.parseColor("#2196F3")
     private val gold = Color.parseColor("#FFC107")
@@ -37,7 +42,10 @@ class MainActivity : Activity() {
         prefs = getSharedPreferences("xeno_guide", Context.MODE_PRIVATE)
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bg)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#000000"), Color.parseColor("#02101F"),
+                    Color.parseColor("#03263D"), Color.parseColor("#000000")))
         }
         content = ScrollView(this)
         body = LinearLayout(this).apply {
@@ -69,7 +77,8 @@ class MainActivity : Activity() {
             if (bold) setTypeface(typeface, Typeface.BOLD)
             if (mono) typeface = Typeface.MONOSPACE
             if (center) gravity = Gravity.CENTER
-            setLineSpacing(0f, 1.25f)
+            setLineSpacing(0f, 1.32f)
+            if (bold) letterSpacing = 0.02f
         }
 
     private fun spacer(h: Int = 10) = View(this).apply {
@@ -78,9 +87,28 @@ class MainActivity : Activity() {
 
     private fun cardBox(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(card)
-        setPadding(dp(14), dp(12), dp(14), dp(12))
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+        background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.parseColor("#CC0E2C47"), Color.parseColor("#99061424"))).apply {
+            cornerRadius = dp(18).toFloat(); setStroke(dp(1), strokeSoft)
+        }
+        elevation = dp(4).toFloat()
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
+    }
+
+    // Staggered fade + rise animation for the freshly built screen.
+    private fun animateIn() {
+        for (i in 0 until body.childCount) {
+            val v = body.getChildAt(i)
+            val set = AnimationSet(true).apply {
+                addAnimation(AlphaAnimation(0f, 1f))
+                addAnimation(TranslateAnimation(0f, 0f, dp(18).toFloat(), 0f))
+                duration = 320; startOffset = (i * 35).toLong().coerceAtMost(420)
+                interpolator = DecelerateInterpolator()
+                fillAfter = true
+            }
+            v.startAnimation(set)
+        }
     }
 
     private fun chipBtn(label: String, onClick: () -> Unit): Button = Button(this).apply {
@@ -128,13 +156,15 @@ class MainActivity : Activity() {
         try {
             val logo = ImageView(this).apply {
                 setImageResource(R.drawable.xeno_logo)
-                layoutParams = LinearLayout.LayoutParams(dp(54), dp(54)).apply { rightMargin = dp(12) }
+                layoutParams = LinearLayout.LayoutParams(dp(64), dp(64)).apply { rightMargin = dp(14) }
+                background = rounded(card2, 16, strokeSoft)
+                setPadding(dp(4), dp(4), dp(4), dp(4))
                 scaleType = ImageView.ScaleType.CENTER_CROP
             }
             row.addView(logo)
         } catch (e: Exception) { }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(tv(title, 21f, neon, bold = true))
+        col.addView(tv(title, 22f, neon, bold = true))
         col.addView(tv(sub, 13f, muted))
         row.addView(col)
         body.addView(row)
@@ -144,15 +174,15 @@ class MainActivity : Activity() {
     private fun showHome() {
         screen = "home"
         body.removeAllViews()
-        header("XENO LINUX GUIDE BOOK", "ULTIMATE EDITION • XENO Technology")
+        header("XENO LINUX GUIDE BOOK", "v2.0 • বাংলা গাইডসহ • XENO Technology")
         val uniq = ToolDb.tools.map { it.name }.toSet().size
         val stats = cardBox()
         stats.addView(tv("📚 $uniq+ Linux tools • ${ToolDb.tools.size} guides • ${ToolDb.categories.size} categories", 15f, gold, bold = true))
-        stats.addView(tv("Offline encyclopedia. Search by tool, command, purpose, category or error. Security tools: authorized use only (your systems / lab / written permission).", 13f, muted))
+        stats.addView(tv("🇧🇩 প্রতিটি টুলের গাইডে সহজ বাংলায় ব্যাখ্যা আছে। Offline encyclopedia — search by tool, command, purpose, category, error, এমনকি বাংলায়ও (যেমন: নেটওয়ার্ক, পাসওয়ার্ড, ফাইল)। Security tools: authorized use only.", 13f, muted))
         body.addView(stats)
 
         val search = EditText(this).apply {
-            hint = "🔍 Search: nmap, network scan, permission denied, python..."
+            hint = "🔍 Search / খুঁজুন: nmap, নেটওয়ার্ক, পাসওয়ার্ড, python..."
             setHintTextColor(muted); setTextColor(textC); textSize = 15f
             background = rounded(card2, 14, blue)
             setPadding(dp(14), dp(12), dp(14), dp(12))
@@ -192,11 +222,13 @@ class MainActivity : Activity() {
             val count = ToolDb.tools.count { it.cat == cat }
             val c = cardBox()
             c.addView(tv("${catIcon(cat)}  $cat", 16f, textC, bold = true))
+            c.addView(tv(Bangla.catNameBn(cat), 13f, neon))
             c.addView(tv("$count guides • tap to open", 13f, muted))
             c.setOnClickListener { showList(cat, ToolDb.tools.filter { it.cat == cat }) }
             body.addView(c)
         }
         content.scrollTo(0, 0)
+        animateIn()
     }
 
     private fun catIcon(cat: String): String = when {
@@ -227,12 +259,13 @@ class MainActivity : Activity() {
         val words = q.split(" ").filter { it.isNotBlank() }
         return ToolDb.tools.map { t ->
             val hay = (t.name + " " + t.cat + " " + t.desc + " " + t.usage + " " + t.kw + " " +
-                    t.errors + " " + t.install + " " + t.why).lowercase()
+                    t.errors + " " + t.install + " " + t.why + " " + Bangla.keywords(t)).lowercase()
             var score = 0
             if (t.name.lowercase() == q) score += 100
             if (t.name.lowercase().contains(q)) score += 50
             if (t.kw.lowercase().contains(q)) score += 30
             if (t.desc.lowercase().contains(q)) score += 20
+            if (Bangla.keywords(t).contains(q)) score += 25
             for (w in words) if (hay.contains(w)) score += 5
             t to score
         }.filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }
@@ -243,7 +276,8 @@ class MainActivity : Activity() {
         val title = if (t.root) "${t.name}  👑 root" else t.name
         c.addView(tv(title, 16f, neon, bold = true, mono = true))
         c.addView(tv(t.desc, 14f, textC))
-        c.addView(tv("${catIcon(t.cat)} ${t.cat} • ${t.usage}", 12f, muted, mono = true))
+        c.addView(tv("${catIcon(t.cat)} ${t.cat} • ${Bangla.catNameBn(t.cat)}", 12f, muted))
+        c.addView(tv(t.usage, 12f, muted, mono = true))
         c.setOnClickListener { showTool(t) }
         return c
     }
@@ -255,6 +289,7 @@ class MainActivity : Activity() {
         body.addView(ghostBtn("← Home") { showHome() })
         for (t in tools) body.addView(toolCard(t))
         content.scrollTo(0, 0)
+        animateIn()
     }
 
     private fun showSaved(key: String, title: String) {
@@ -315,6 +350,7 @@ class MainActivity : Activity() {
         })
         body.addView(actions)
 
+        section("🇧🇩 বাংলায় সহজ ব্যাখ্যা (Bangla Guide)", Bangla.explain(t))
         section("1. What it does", t.desc)
         section("2. Why it is useful", t.why)
         section("3. Official website / repository", t.official)
@@ -339,6 +375,7 @@ class MainActivity : Activity() {
             "Step 3: Change one option at a time and observe output.\nStep 4: Read '${t.usage.split(" ")[0]} --help' and the man page.\n" +
             "Safe practice: use a test folder, a local VM, localhost, or CTF/lab targets. Never test security tools on systems without permission.")
         content.scrollTo(0, 0)
+        animateIn()
     }
 
     private fun showLessons() {
@@ -352,10 +389,12 @@ class MainActivity : Activity() {
             val mark = if (done.contains(lesson.title)) "✅ " else ""
             c.addView(tv(mark + lesson.title, 16f, neon, bold = true))
             c.addView(tv(lesson.level + " • tap to read", 13f, muted))
+            c.addView(tv(Bangla.lessonSummary(lesson.title), 13f, textC))
             c.setOnClickListener { showLesson(lesson) }
             body.addView(c)
         }
         content.scrollTo(0, 0)
+        animateIn()
     }
 
     private fun showLesson(lesson: Lesson) {
@@ -370,10 +409,12 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Lesson completed ✅", Toast.LENGTH_SHORT).show()
         })
         body.addView(actions)
+        section("🇧🇩 বাংলায় সারাংশ", Bangla.lessonSummary(lesson.title))
         val c = cardBox()
         c.addView(tv(lesson.body, 15f, textC, mono = false))
         body.addView(c)
         body.addView(chipBtn("📋 Copy lesson") { copy(lesson.body) })
         content.scrollTo(0, 0)
+        animateIn()
     }
 }
