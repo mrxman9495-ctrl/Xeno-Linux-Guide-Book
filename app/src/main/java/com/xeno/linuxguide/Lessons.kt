@@ -123,13 +123,13 @@ A script is a text file of commands. Start with a shebang:
 
 #!/bin/bash
 name="XENO"
-echo "Hello \$name"
-echo "Today is \$(date)"
+echo "Hello ${'$'}name"
+echo "Today is ${'$'}(date)"
 
 Save as hello.sh, then: chmod +x hello.sh && ./hello.sh
 
-Variables:  name=value (no spaces), use with \$name
-Arguments:  \$1 first, \$2 second, \$@ all, \$# count
+Variables:  name=value (no spaces), use with ${'$'}name
+Arguments:  ${'$'}1 first, ${'$'}2 second, ${'$'}@ all, ${'$'}# count
 Input:      read -p "Your name: " user
 
 Condition:
@@ -141,16 +141,16 @@ fi
 
 Loop:
 for f in *.txt; do
-  echo "File: \$f"
+  echo "File: ${'$'}f"
 done
 
-while read line; do echo "\$line"; done < file.txt
+while read line; do echo "${'$'}line"; done < file.txt
 
 Functions:
-greet() { echo "Hello \$1"; }
+greet() { echo "Hello ${'$'}1"; }
 greet World
 
-Exit codes: 0 = success, non-zero = error. Check with echo \$?
+Exit codes: 0 = success, non-zero = error. Check with echo ${'$'}?
 Use set -e at top to stop script on first error.
 
 Practice: write backup.sh that copies ~/docs to ~/backup with date in name using tar.
